@@ -1,76 +1,72 @@
-// src/utils/api.js
+const API_BASE_URL = '/api'; 
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-/**
- * Generic fetch wrapper with error handling
- */
 const fetchWithAuth = async (url, options = {}) => {
   const token = localStorage.getItem('authToken');
-  
-  const defaultHeaders = {
-    'Content-Type': 'application/json',
-    ...(token && { 'Authorization': `Bearer ${token}` })
-  };
 
   const config = {
     ...options,
     headers: {
-      ...defaultHeaders,
-      ...options.headers
-    }
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...options.headers,
+    },
   };
 
-  try {
-    const response = await fetch(`${API_BASE_URL}${url}`, config);
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'API request failed');
+  const response = await fetch(`${API_BASE_URL}${url}`, config);
+
+  if (!response.ok) {
+    let errorMessage = 'Request failed';
+    try {
+      const data = await response.json();
+      errorMessage = data.message || errorMessage;
+    } catch {
+      errorMessage = response.statusText || errorMessage;
     }
-
-    return await response.json();
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
+    throw new Error(errorMessage);
   }
-};
 
-// ==================== Authentication ====================
+  return response.json();
+};
 
 export const auth = {
   signup: async (userData) => {
     return fetchWithAuth('/auth/signup', {
       method: 'POST',
-      body: JSON.stringify(userData)
+      body: JSON.stringify(userData),
     });
   },
 
   login: async (credentials) => {
-    const response = await fetchWithAuth('/auth/login', {
+    const data = await fetchWithAuth('/auth/login', {
       method: 'POST',
-      body: JSON.stringify(credentials)
+      body: JSON.stringify(credentials),
     });
-    
-    if (response.token) {
-      localStorage.setItem('authToken', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
+
+    if (data.token) {
+      localStorage.setItem('authToken', data.token);
+      
+      const userInfo = {
+        id: data.userId,
+        name: data.name,
+        email: data.email,
+        role: data.role
+      };
+      localStorage.setItem('currentUser', JSON.stringify(userInfo));
     }
-    
-    return response;
+
+    return data;
   },
 
   logout: () => {
     localStorage.removeItem('authToken');
-    localStorage.removeItem('user');
+    localStorage.removeItem('currentUser');
   },
 
   getCurrentUser: () => {
-    const user = localStorage.getItem('user');
+    const user = localStorage.getItem('currentUser');
     return user ? JSON.parse(user) : null;
-  }
+  },
 };
-
 // ==================== Onboarding ====================
 
 export const onboarding = {

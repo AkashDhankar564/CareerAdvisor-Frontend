@@ -1,30 +1,44 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+// src/contexts/UserContext.jsx
+
+import { createContext, useContext, useState } from 'react';
 import { auth } from '../utils/api';
 
 const UserContext = createContext(null);
 
 export const UserProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(auth.getCurrentUser());
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    const storedUser = auth.getCurrentUser();
-    if (storedUser) setUser(storedUser);
+  const login = async (credentials) => {
+  setLoading(true);
+  try {
+    const data = await auth.login(credentials);
+    // api.js already saved user to localStorage, so just reload
+    setUser(auth.getCurrentUser());
+    return data;
+  } finally {
     setLoading(false);
-  }, []);
+  }
+};
 
-  const login = async (data) => {
-    const res = await auth.login(data);
-    setUser(res.user);
-    return res;
-  };
-
-  const signup = async (data) => {
-    const res = await auth.signup(data);
-    setUser(res.user);
-    return res;
-  };
-
+const signup = async (userData) => {
+  setLoading(true);
+  try {
+    const data = await auth.signup(userData);
+    // Backend returns user info, but api doesn't save it → let api handle it? Or do here:
+    const userInfo = {
+      id: data.userId,
+      name: userData.name,
+      email: userData.email,
+      role: userData.role
+    };
+    localStorage.setItem('currentUser', JSON.stringify(userInfo));
+    setUser(userInfo);
+    return data;
+  } finally {
+    setLoading(false);
+  }
+};
   const logout = () => {
     auth.logout();
     setUser(null);
